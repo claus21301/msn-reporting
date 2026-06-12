@@ -1,0 +1,26 @@
+.cursor/
+__MACOSX/
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+*.env
+
+# Runtime data and generated output
+MUK-TICKET/uploads/
+MUK-TICKET/reports/
+MUK-TICKET/venv/
+*.csv
+*.pdf
+*.log
+llm_cache.json
+reclassify_*.json
+reclassify_*.log
+
+# Editor
+.history/
+node_modules/
+.DS_Store

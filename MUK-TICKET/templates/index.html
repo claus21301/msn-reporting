@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ticket Report Builder</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/choices.js@10.2.0/public/assets/styles/choices.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <link href="{{ url_for('static', filename='css/style.css') }}?v=2" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-brand">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="bi bi-clipboard-data me-2"></i>Ticket Report Builder
+            </span>
+            <span class="navbar-text text-light-emphasis small" id="statusText">No data loaded</span>
+        </div>
+    </nav>
+
+    <main class="container-fluid py-4">
+        <!-- Upload Section -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3"><i class="bi bi-file-earmark-arrow-up me-2"></i>Upload CSV</h5>
+                        <div id="dropZone" class="drop-zone">
+                            <i class="bi bi-cloud-arrow-up display-4 text-primary mb-2"></i>
+                            <p class="mb-1 fw-semibold">Drag &amp; drop your CSV file here</p>
+                            <p class="text-body-secondary small mb-3">or click to browse</p>
+                            <input type="file" id="csvInput" accept=".csv" class="d-none">
+                            <button class="btn btn-outline-primary btn-sm" onclick="document.getElementById('csvInput').click()">
+                                <i class="bi bi-folder2-open me-1"></i>Browse Files
+                            </button>
+                        </div>
+                        <div id="fileInfo" class="mt-3 d-none">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-file-earmark-check text-success fs-5"></i>
+                                <span id="fileName" class="fw-semibold"></span>
+                                <span class="badge bg-primary" id="rowCount"></span>
+                                <button class="btn btn-sm btn-outline-danger ms-auto" onclick="resetData()">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3"><i class="bi bi-image me-2"></i>Report Logo</h5>
+                        <p class="text-body-secondary small">Upload a logo to appear on your PDF header.</p>
+                        <div class="d-flex align-items-center gap-3">
+                            <div id="logoPreview" class="logo-preview">
+                                <i class="bi bi-building text-body-secondary"></i>
+                            </div>
+                            <div>
+                                <input type="file" id="logoInput" accept="image/*" class="d-none">
+                                <button class="btn btn-outline-primary btn-sm" onclick="document.getElementById('logoInput').click()">
+                                    <i class="bi bi-upload me-1"></i>Upload Logo
+                                </button>
+                                <div id="logoStatus" class="small text-body-secondary mt-1"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters Section (hidden until data loaded) -->
+        <div id="filtersSection" class="d-none">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title mb-0"><i class="bi bi-funnel me-2"></i>Filters</h5>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="clearFilters()">
+                                <i class="bi bi-x-circle me-1"></i>Clear All
+                            </button>
+                            <button class="btn btn-sm btn-primary" onclick="applyFilters()">
+                                <i class="bi bi-funnel-fill me-1"></i>Apply Filters
+                            </button>
+                        </div>
+                    </div>
+                    <div class="alert alert-info py-2 px-3 mb-3 small">
+                        <i class="bi bi-info-circle-fill me-1"></i>
+                        Toggle each filter between <strong class="text-success">Include</strong> (keep only selected) and <strong class="text-danger">Exclude</strong> (remove selected). Leave empty to include everything.
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <label class="form-label small fw-semibold mb-0">Tags</label>
+                                <button class="btn btn-outline-danger btn-xs filter-mode-btn" data-filter="tags" data-mode="exclude" onclick="toggleFilterMode(this)">
+                                    <i class="bi bi-dash-circle me-1"></i>Exclude
+                                </button>
+                            </div>
+                            <select id="filterTags" multiple></select>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <label class="form-label small fw-semibold mb-0">Type</label>
+                                <button class="btn btn-outline-danger btn-xs filter-mode-btn" data-filter="types" data-mode="exclude" onclick="toggleFilterMode(this)">
+                                    <i class="bi bi-dash-circle me-1"></i>Exclude
+                                </button>
+                            </div>
+                            <select id="filterTypes" multiple></select>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <label class="form-label small fw-semibold mb-0">Group</label>
+                                <button class="btn btn-outline-danger btn-xs filter-mode-btn" data-filter="groups" data-mode="exclude" onclick="toggleFilterMode(this)">
+                                    <i class="bi bi-dash-circle me-1"></i>Exclude
+                                </button>
+                            </div>
+                            <select id="filterGroups" multiple></select>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <label class="form-label small fw-semibold mb-0">Email Domain</label>
+                                <button class="btn btn-outline-danger btn-xs filter-mode-btn" data-filter="email_domains" data-mode="exclude" onclick="toggleFilterMode(this)">
+                                    <i class="bi bi-dash-circle me-1"></i>Exclude
+                                </button>
+                            </div>
+                            <select id="filterEmailDomains" multiple></select>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-12">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <label class="form-label small fw-semibold mb-0">Subject Contains</label>
+                                <button class="btn btn-outline-danger btn-xs filter-mode-btn" data-filter="subject_contains" data-mode="exclude" onclick="toggleFilterMode(this)">
+                                    <i class="bi bi-dash-circle me-1"></i>Exclude
+                                </button>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <input type="text" id="subjectInput" class="form-control form-control-sm" placeholder="Type a keyword and press Enter (e.g. External, Daily Summary)">
+                            </div>
+                            <div id="subjectKeywords" class="d-flex flex-wrap gap-1 mt-2"></div>
+                            <div class="form-text text-body-secondary mt-1" style="font-size:0.72rem">Case-insensitive. Tickets matching ANY keyword will be affected.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm stat-card">
+                        <div class="card-body text-center">
+                            <div class="text-body-secondary small text-uppercase fw-semibold">Total Tickets</div>
+                            <div class="display-6 fw-bold text-primary" id="statTotal">--</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm stat-card">
+                        <div class="card-body text-center">
+                            <div class="text-body-secondary small text-uppercase fw-semibold">Avg Response Time</div>
+                            <div class="display-6 fw-bold text-info" id="statResponse">--</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm stat-card">
+                        <div class="card-body text-center">
+                            <div class="text-body-secondary small text-uppercase fw-semibold">Avg Resolution Time</div>
+                            <div class="display-6 fw-bold text-warning" id="statResolution">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Avg Resolution by Type -->
+            <div class="card border-0 shadow-sm mb-4" id="avgByTypeCard" style="display:none">
+                <div class="card-body">
+                    <h5 class="card-title mb-3"><i class="bi bi-clock-history me-2"></i>Average Resolution Time by Type</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0" id="avgByTypeTable">
+                            <thead><tr><th>Type</th><th>Tickets</th><th>Avg Resolution Time</th></tr></thead>
+                            <tbody id="avgByTypeBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <h5 class="card-title mb-3"><i class="bi bi-pie-chart me-2"></i>Charts Preview</h5>
+                    <div class="row g-3">
+                        <div class="col-md-4"><canvas id="chartStatus"></canvas></div>
+                        <div class="col-md-4"><canvas id="chartPriority"></canvas></div>
+                        <div class="col-md-4"><canvas id="chartGroup"></canvas></div>
+                        <div class="col-md-4"><canvas id="chartType"></canvas></div>
+                        <div class="col-md-4"><canvas id="chartTags"></canvas></div>
+                        <div class="col-md-4"><canvas id="chartAgent"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Incident Tag Counts -->
+            <div class="card border-0 shadow-sm mb-4" id="incidentTagCard" style="display:none">
+                <div class="card-body">
+                    <h5 class="card-title mb-3"><i class="bi bi-tags me-2"></i>Incident Tickets by Tag</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0" id="incidentTagTable">
+                            <thead><tr><th>Tag</th><th class="text-center">Count</th><th class="text-center">Avg Resolution Time</th></tr></thead>
+                            <tbody id="incidentTagBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generate Button -->
+            <div class="text-center mb-4">
+                <button id="generateBtn" class="btn btn-primary btn-lg px-5 shadow" onclick="generatePdf()" disabled>
+                    <i class="bi bi-file-earmark-pdf me-2"></i>Generate PDF Report
+                </button>
+            </div>
+
+            <!-- Preview Table -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="card-title mb-0"><i class="bi bi-table me-2"></i>Data Preview</h5>
+                        <span class="badge bg-secondary" id="previewCount"></span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover" id="previewTable">
+                            <thead id="previewHead"></thead>
+                            <tbody id="previewBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay d-none">
+        <div class="text-center">
+            <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status"></div>
+            <p class="text-body-secondary fw-semibold" id="loadingText">Processing...</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/choices.js@10.2.0/public/assets/scripts/choices.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=2"></script>
+</body>
+</html>
